@@ -1,0 +1,238 @@
+@import "tailwindcss";
+
+@theme {
+  --font-display: "Fraunces", Georgia, "Times New Roman", serif;
+  --font-body: "Space Grotesk", "Avenir Next", Verdana, sans-serif;
+  --font-mono: "IBM Plex Mono", "SFMono-Regular", Menlo, monospace;
+
+  --color-void: #0a0d0b;
+  --color-pit: #060807;
+  --color-seam: #181e19;
+  --color-bone: #e7e2d6;
+  --color-ash: #9aa398;
+  --color-smoke: #5b6459;
+  --color-ember: #c05b33;
+  --color-sage: #8fa98b;
+  --color-gold: #c9a24b;
+  --color-steel: #7e93a8;
+  --color-lichen: #a8b39a;
+  --color-amber: #b98a5b;
+  --color-oxide: #b0563b;
+  --color-moss: #93a094;
+}
+
+/* ---------------------------------- base ---------------------------------- */
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  background: var(--color-void);
+  color: var(--color-bone);
+  font-family: var(--font-body);
+  -webkit-font-smoothing: antialiased;
+  overflow-x: hidden;
+}
+
+::selection {
+  background: var(--color-ember);
+  color: var(--color-void);
+}
+
+* {
+  scrollbar-width: thin;
+  scrollbar-color: #2a322b transparent;
+}
+
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-thumb {
+  background: #2a322b;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+:focus-visible {
+  outline: 1px solid var(--color-bone);
+  outline-offset: 3px;
+}
+
+/* -------------------------------- keyframes ------------------------------- */
+
+@keyframes drift-a {
+  0% {
+    transform: translate3d(-6%, -3%, 0) scale(1);
+  }
+  100% {
+    transform: translate3d(9%, 6%, 0) scale(1.18);
+  }
+}
+
+@keyframes drift-b {
+  0% {
+    transform: translate3d(7%, 9%, 0) scale(1.12);
+  }
+  100% {
+    transform: translate3d(-9%, -7%, 0) scale(0.94);
+  }
+}
+
+@keyframes breathe {
+  0%,
+  100% {
+    transform: scale(1);
+    opacity: 0.45;
+  }
+  50% {
+    transform: scale(1.045);
+    opacity: 0.85;
+  }
+}
+
+@keyframes drop-in {
+  from {
+    opacity: 0;
+    transform: translateY(-26px) rotate(-0.6deg);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes pulse-dot {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.25;
+  }
+}
+
+@keyframes draw-line {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes ellipsis {
+  0% {
+    content: "";
+  }
+  33% {
+    content: "·";
+  }
+  66% {
+    content: "··";
+  }
+  100% {
+    content: "···";
+  }
+}
+
+/* ------------------------------ component css ------------------------------ */
+
+.anim-drift-a {
+  animation: drift-a 52s ease-in-out infinite alternate;
+}
+.anim-drift-b {
+  animation: drift-b 64s ease-in-out infinite alternate;
+}
+.anim-breathe {
+  animation: breathe 9s ease-in-out infinite;
+}
+.anim-drop-in {
+  animation: drop-in 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.anim-rise-in {
+  animation: rise-in 0.7s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.anim-pulse-dot {
+  animation: pulse-dot 1.6s ease-in-out infinite;
+}
+
+.reveal {
+  opacity: 0;
+  transform: translateY(26px);
+  transition:
+    opacity 0.9s ease,
+    transform 0.9s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.reveal.is-in {
+  opacity: 1;
+  transform: none;
+}
+
+.rhizome-path {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+}
+.rhizome-path.draw {
+  animation: draw-line 2.6s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+}
+
+.ellipsis-live::after {
+  content: "";
+  animation: ellipsis 1.4s steps(1) infinite;
+}
+
+.noise {
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='180' height='180'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='2' stitchTiles='stitch'/></filter><rect width='100%25' height='100%25' filter='url(%23n)' opacity='0.55'/></svg>");
+  mix-blend-mode: overlay;
+}
+
+.kicker {
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  letter-spacing: 0.32em;
+  text-transform: uppercase;
+}
+
+input,
+textarea,
+button {
+  font-family: inherit;
+}
+
+textarea::placeholder,
+input::placeholder {
+  color: var(--color-smoke);
+}
+
+/* ------------------------------ reduced motion ----------------------------- */
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+  .reveal {
+    opacity: 1;
+    transform: none;
+  }
+  .rhizome-path {
+    stroke-dashoffset: 0;
+  }
+}
