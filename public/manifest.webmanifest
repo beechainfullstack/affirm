@@ -1,0 +1,25 @@
+{
+  "name": "KAIROS — an interruption, not an affirmation",
+  "short_name": "KAIROS",
+  "description": "Randomized ontological ruptures. Heideggerian prompts. Deleuzian vectors of becoming.",
+  "start_url": ".",
+  "scope": ".",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0a0d0b",
+  "theme_color": "#0a0d0b",
+  "icons": [
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
+      "src": "https://image.qwenlm.ai/generated-images/d58e5c62-ad55-48d2-a937-e9a43ea4ad47/_result.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

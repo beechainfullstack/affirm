@@ -1,6 +1,6 @@
 import { useKairos } from "../store/kairos";
 import { formatNextRupture } from "../lib/scheduler";
-import { useNow } from "../hooks/useKairosHooks";
+import { useInstallPrompt, useNow } from "../hooks/useKairosHooks";
 import { GlyphLock, GlyphRhizome } from "./Icons";
 
 const NAV = [
@@ -12,6 +12,7 @@ const NAV = [
 
 export function Header() {
   const now = useNow(1000);
+  const { canInstall, promptInstall } = useInstallPrompt();
   const nextRuptureAt = useKairos((s) => s.nextRuptureAt);
   const isPremium = useKairos((s) => s.isPremium);
   const entries = useKairos((s) => s.entries);
@@ -70,6 +71,16 @@ export function Header() {
             <GlyphRhizome className="h-3.5 w-3.5" />
             {entries.length} growth{entries.length === 1 ? "" : "s"}
           </a>
+
+          {canInstall && (
+            <button
+              onClick={() => promptInstall()}
+              className="flex items-center gap-2 border border-ember px-3 py-1.5 font-mono text-[0.62rem] uppercase tracking-[0.22em] text-ember transition-colors duration-200 hover:bg-ember hover:text-void"
+              title="Install KAIROS on this device"
+            >
+              install
+            </button>
+          )}
 
           <button
             onClick={() => setAccessOpen(true)}
