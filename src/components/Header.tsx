@@ -17,7 +17,7 @@ export function Header() {
   const imminent = next != null && next - now < 60_000 && !activeRupture;
 
   return (
-    <header className="sticky top-0 z-[60] border-b border-seam bg-void/85 backdrop-blur-sm">
+    <header className="safe-top sticky top-0 z-[60] border-b border-seam bg-void/85 backdrop-blur-sm">
       <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-5 py-3.5 sm:px-8">
         <a href="#clearing" className="flex items-baseline gap-3">
           <span className="font-display text-xl font-medium tracking-[0.42em] text-bone">

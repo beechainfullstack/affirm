@@ -33,6 +33,17 @@ body {
   font-family: var(--font-body);
   -webkit-font-smoothing: antialiased;
   overflow-x: hidden;
+  /* app feel: no rubber-band bounce, no double-tap zoom lag */
+  overscroll-behavior-y: none;
+  touch-action: manipulation;
+}
+
+/* notch / home-indicator breathing room in standalone mode */
+.safe-top {
+  padding-top: env(safe-area-inset-top);
+}
+.safe-bottom {
+  padding-bottom: env(safe-area-inset-bottom);
 }
 
 ::selection {

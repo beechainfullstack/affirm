@@ -57,6 +57,9 @@ export interface KairosState {
 
 export const FREE_DAILY_SYNTHESIS = DAILY_RUPTURE_COUNT;
 
+/** The log is append-only but not infinite. */
+export const MAX_HISTORY = 300;
+
 export const useKairos = create<KairosState>()(
   persist(
     (set, get) => ({
@@ -72,44 +75,96 @@ export const useKairos = create<KairosState>()(
       freeQuotaUsed: 0,
       accessOpen: false,
       settings: {
-        kairosTime: true, // demo default: compressed time, ruptures minutes apart
+        // Production default: the real schedule — three a day. First-install
+        // rescue inside scheduleNext makes sure a new user still feels the
+        // loop within minutes. Flip on in settings to compress time for demos.
+        kairosTime: false,
         baseUrl: "",
         apiKey: "",
         model: "qwen2.5-7b-instruct",
       },
 
       addEntry: (e) =>
-        set((s) => ({ entries: [e, ...s.entries].slice(0, 400) })),
+        set((s) => ({ entries: [e, ...s.entries].slice(0, MAX_HISTORY) })),
 
-      /** Draws today's three times if missing, stale, or (in demo time) spent. */
-      scheduleNext: () =>
-        set({ schedule: scheduleDailyRuptures(get().settings.kairosTime) }),
+      /**
+       * Draws a fresh daily schedule.
+       *  - real time: three random instants inside today's windows. If the
+       *    day is already spent, tomorrow's. And a first-install rescue pulls
+       *    the nearest interruption into the next few minutes when nothing
+       *    has fired today yet — the loop must be felt before the phone
+       *    goes back in the pocket.
+       *  - demo time: three instants, minutes apart, always ahead.
+       */
+      scheduleNext: () => {
+        const { settings, lastRuptureAt } = get();
+        const now = Date.now();
+        const today = dayKey(now);
 
+        if (settings.kairosTime) {
+          set({ schedule: scheduleDailyRuptures(true, now) });
+          return;
+        }
+
+        let drawn = scheduleDailyRuptures(false, now);
+        let times = drawn.times.filter((t) => t > now);
+
+        if (times.length === 0) {
+          // The day is spent — the next three land tomorrow.
+          drawn = scheduleDailyRuptures(false, now + 24 * 60 * 60 * 1000);
+          set({ schedule: drawn });
+          return;
+        }
+
+        const firedToday = lastRuptureAt != null && dayKey(lastRuptureAt) === today;
+        if (!firedToday && times[0] - now > 3 * 60 * 60 * 1000) {
+          const pulled = now + 120_000 + Math.floor(Math.random() * 180_000);
+          times = [pulled, ...times.slice(1)].sort((a, b) => a - b);
+        }
+
+        set({ schedule: { date: drawn.date, times } });
+      },
+
+      /** Redraws when the schedule is missing, stale, or (demo time) spent. */
       ensureSchedule: () => {
         const s = get();
-        const today = dayKey(Date.now());
-        const stale = !s.schedule || s.schedule.date !== today;
+        const now = Date.now();
+        const today = dayKey(now);
+        // A schedule dated tomorrow (day already spent) is valid and must not churn.
+        const stale =
+          !s.schedule ||
+          (s.schedule.date !== today && s.schedule.times.every((t) => t <= now));
         const spent =
           s.settings.kairosTime &&
           !!s.schedule &&
-          s.schedule.times.every((t) => t <= Date.now());
+          s.schedule.times.every((t) => t <= now);
         if (stale || spent) s.scheduleNext();
       },
 
-      fireRupture: (n) =>
-        set((s) => ({
+      fireRupture: (n) => {
+        // A small jolt, where the body allows it.
+        if (typeof navigator !== "undefined" && typeof navigator.vibrate === "function") {
+          try {
+            navigator.vibrate([50, 40, 120]);
+          } catch {
+            /* the body declines; the clearing does not */
+          }
+        }
+        set({
           activeRupture: n,
           currentPrompt: n.prompt,
           lastRuptureAt: Date.now(),
-          facedCount: s.facedCount + 1,
-        })),
+        });
+      },
 
       dismissRupture: () =>
         set((s) =>
           s.activeRupture ? { activeRupture: null, fledCount: s.fledCount + 1 } : s
         ),
 
-      enterClearing: () => set({ activeRupture: null }),
+      /** Facing the rupture is what counts. */
+      enterClearing: () =>
+        set((s) => ({ activeRupture: null, facedCount: s.facedCount + 1 })),
 
       pullCord: () => get().fireRupture(composeRuptureNotice()),
 
