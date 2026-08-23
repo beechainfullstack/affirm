@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useKairos } from "../store/kairos";
 import { composeRuptureNotice, WEB_CLEARING_HASH } from "../lib/scheduler";
+import type { DaySchedule } from "../lib/scheduler";
 import type { RuptureNotice } from "../lib/types";
 
 /* ------------------------------ reduced motion ----------------------------- */
@@ -97,6 +98,33 @@ export function useScramble(text: string | null, duration = 820): string {
   return out;
 }
 
+/* --------------------------- notification access --------------------------- */
+
+export type NotificationState = "unsupported" | "default" | "granted" | "denied";
+
+export function useNotificationPermission(): {
+  state: NotificationState;
+  request: () => Promise<NotificationState>;
+} {
+  const [state, setState] = useState<NotificationState>(() =>
+    typeof window !== "undefined" && "Notification" in window
+      ? Notification.permission
+      : "unsupported"
+  );
+  const request = async (): Promise<NotificationState> => {
+    if (typeof window === "undefined" || !("Notification" in window))
+      return "unsupported";
+    try {
+      const p = await Notification.requestPermission();
+      setState(p);
+      return p;
+    } catch {
+      return "denied";
+    }
+  };
+  return { state, request };
+}
+
 /* ------------------------------ rupture engine ----------------------------- */
 
 function pushSystemNotification(notice: RuptureNotice) {
@@ -122,9 +150,16 @@ function pushSystemNotification(notice: RuptureNotice) {
   }
 }
 
+/** The first of today's times still in the future, or null when the day is spent. */
+export function nextScheduledTime(schedule: DaySchedule | null, now: number): number | null {
+  if (!schedule) return null;
+  return schedule.times.find((t) => t > now) ?? null;
+}
+
 /**
  * Mounts the rupture engine:
- *  - the first rupture of a session arrives ~2.4 s after load (the opening),
+ *  - draws today's three times on load (and at every midnight rollover),
+ *  - the first rupture of a session arrives ~2.4 s after load — the opening move,
  *  - a 1 s sweep fires any rupture whose scheduled time has come,
  *  - real push notifications are dispatched when the tab is hidden.
  */
@@ -135,8 +170,7 @@ export function useRuptureEngine() {
     if (booted.current) return;
     booted.current = true;
 
-    const store = useKairos.getState();
-    if (!store.nextRuptureAt) store.scheduleNext();
+    useKairos.getState().ensureSchedule();
 
     let openingTimer: ReturnType<typeof setTimeout> | undefined;
     if (!sessionStorage.getItem("kairos:booted")) {
@@ -149,7 +183,14 @@ export function useRuptureEngine() {
 
     const sweep = setInterval(() => {
       const s = useKairos.getState();
-      if (s.nextRuptureAt && Date.now() >= s.nextRuptureAt && !s.activeRupture) {
+      s.ensureSchedule();
+      if (s.activeRupture || !s.schedule) return;
+
+      const now = Date.now();
+      const due = s.schedule.times.filter(
+        (t) => t <= now && (!s.lastRuptureAt || t > s.lastRuptureAt)
+      );
+      if (due.length > 0) {
         const notice = composeRuptureNotice();
         s.fireRupture(notice);
         if (document.hidden) pushSystemNotification(notice);
@@ -160,6 +201,24 @@ export function useRuptureEngine() {
       if (openingTimer) clearTimeout(openingTimer);
       clearInterval(sweep);
     };
+  }, []);
+}
+
+/* ------------------------------ deep-link router --------------------------- */
+
+export function useClearingDeepLink() {
+  useEffect(() => {
+    const go = () => {
+      if (window.location.hash.includes("clearing")) {
+        const el = document.getElementById("clearing");
+        if (el) {
+          const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+          el.scrollIntoView({ behavior: reduced ? "auto" : "smooth", block: "start" });
+        }
+      }
+    };
+    window.addEventListener("hashchange", go);
+    return () => window.removeEventListener("hashchange", go);
   }, []);
 }
 
@@ -200,22 +259,4 @@ export function useInstallPrompt() {
   };
 
   return { canInstall: !!evt && !installed, promptInstall };
-}
-
-/* ------------------------------ deep-link router --------------------------- */
-
-export function useClearingDeepLink() {
-  useEffect(() => {
-    const go = () => {
-      if (window.location.hash.includes("clearing")) {
-        const el = document.getElementById("clearing");
-        if (el) {
-          const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-          el.scrollIntoView({ behavior: reduced ? "auto" : "smooth", block: "start" });
-        }
-      }
-    };
-    window.addEventListener("hashchange", go);
-    return () => window.removeEventListener("hashchange", go);
-  }, []);
 }

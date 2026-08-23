@@ -3,57 +3,66 @@ import { FLEE_EPIRAPHS, RUPTURE_PROMPTS, RUPTURE_TITLES } from "./prompts";
 import type { RuptureNotice } from "./types";
 
 /**
- * THE RUPTURE ENGINE — Step 3.
- *
- * Ruptures must be unpredictable. A scheduled affirmation is self-care;
- * an unscheduled interruption is ontology. The scheduler jitters every
- * rupture across a wide window so anticipation itself is denied.
+ * THE RUPTURE SCHEDULER — three interruptions per day, at times nobody
+ * chose. The day is split into three windows; one random instant is drawn
+ * from each. A scheduled affirmation is self-care. An unscheduled
+ * interruption is the product.
  */
 
-export const REAL_MIN_MS = 4 * 60 * 60 * 1000; // 4 h — authentic interval
-export const REAL_MAX_MS = 8 * 60 * 60 * 1000; // 8 h
-export const COMPRESSED_MIN_MS = 2 * 60 * 1000; // Kairos-time, for the demo
-export const COMPRESSED_MAX_MS = 5 * 60 * 1000;
+export const DAILY_RUPTURE_COUNT = 3;
 
-export const RUPTURE_DEEP_LINK = "kairos://clearing";
-export const WEB_CLEARING_HASH = "#/clearing";
+/** Waking-hour windows: [startHour, endHour) in decimal hours. */
+const DAY_WINDOWS: [number, number][] = [
+  [8, 11.5], // morning
+  [12, 16.5], // midday
+  [17, 20.5], // evening
+];
+
+export interface DaySchedule {
+  /** e.g. "Mon Jun 01 2026" — the local day this schedule belongs to. */
+  date: string;
+  /** Three sorted unix timestamps, one per window. */
+  times: number[];
+}
 
 function rand(min: number, max: number): number {
   return Math.floor(min + Math.random() * (max - min));
 }
 
-export interface ScheduleContext {
-  isPremium: boolean;
-  compressedTime: boolean;
-  lastRuptureAt: number | null;
+export function dayKey(ts: number): string {
+  return new Date(ts).toDateString();
 }
 
 /**
- * scheduleRandomRupture — returns the unix timestamp of the next rupture.
- *
- * - Premium: a rupture every 4–8 h (or 2–5 min under compressed Kairos-time).
- * - Free: one random rupture per day. If today's has fired, the next lands
- *   at a random hour (08:00–21:00) tomorrow. The door is not locked —
- *   it is simply scheduled against you.
+ * Draws today's three rupture times.
+ * In compressed (demo) time they land 2–4 minutes apart instead.
  */
-export function scheduleRandomRupture(ctx: ScheduleContext): number {
-  const now = Date.now();
-
-  if (!ctx.isPremium && ctx.lastRuptureAt) {
-    const today = new Date(now).toDateString();
-    const firedToday = new Date(ctx.lastRuptureAt).toDateString() === today;
-    if (firedToday) {
-      const tomorrow = new Date(now + 24 * 60 * 60 * 1000);
-      tomorrow.setHours(rand(8, 22), rand(0, 60), rand(0, 60), 0);
-      return tomorrow.getTime();
+export function scheduleDailyRuptures(compressed: boolean, from = Date.now()): DaySchedule {
+  if (compressed) {
+    const times: number[] = [];
+    let t = from + 90_000;
+    for (let i = 0; i < DAILY_RUPTURE_COUNT; i++) {
+      times.push(t);
+      t += rand(120_000, 240_000);
     }
+    return { date: dayKey(from), times };
   }
 
-  if (ctx.compressedTime) return now + rand(COMPRESSED_MIN_MS, COMPRESSED_MAX_MS);
-  return now + rand(REAL_MIN_MS, REAL_MAX_MS);
+  const times = DAY_WINDOWS.map(([startH, endH]) => {
+    const d = new Date(from);
+    d.setHours(0, 0, 0, 0);
+    const startMin = Math.floor(startH * 60);
+    const endMin = Math.floor(endH * 60);
+    return d.getTime() + rand(startMin, endMin) * 60_000;
+  }).sort((a, b) => a - b);
+
+  return { date: dayKey(from), times };
 }
 
-/** Randomly composes the content of a rupture: title + Heideggerian prompt + deep link. */
+export const RUPTURE_DEEP_LINK = "kairos://clearing";
+export const WEB_CLEARING_HASH = "#/clearing";
+
+/** Randomly composes a rupture: title + prompt + deep link. */
 export function composeRuptureNotice(): RuptureNotice {
   return {
     id: uuidv4(),
@@ -68,7 +77,7 @@ export function randomEpitaph(): string {
   return FLEE_EPIRAPHS[rand(0, FLEE_EPIRAPHS.length)];
 }
 
-/* ----------------------------- formatting utils ---------------------------- */
+/* ----------------------------- time formatting ----------------------------- */
 
 export function formatCountdown(ms: number): string {
   const s = Math.max(0, Math.floor(ms / 1000));
@@ -79,14 +88,16 @@ export function formatCountdown(ms: number): string {
   return `${pad(h)}:${pad(m)}:${pad(sec)}`;
 }
 
+export function formatDayTime(ts: number): string {
+  const d = new Date(ts);
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
 export function formatNextRupture(ts: number, now: number): string {
   const diff = ts - now;
-  if (diff <= 0) return "IMMINENT";
-  if (diff > 24 * 60 * 60 * 1000) {
-    const d = new Date(ts);
-    const pad = (n: number) => String(n).padStart(2, "0");
-    return `TMRW ${pad(d.getHours())}:${pad(d.getMinutes())}`;
-  }
+  if (diff <= 0) return "NOW";
+  if (diff > 24 * 60 * 60 * 1000) return `TMRW ${formatDayTime(ts)}`;
   return formatCountdown(diff);
 }
 

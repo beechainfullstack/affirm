@@ -1,5 +1,8 @@
-import type { AffectTheme, KairosSettings, SynthesisResult } from "./types";
+import type { AffectTheme, SynthesisResult, SynthesisSettings } from "./types";
 import { QWEN_SYSTEM_PROMPT } from "./systemPrompt";
+
+/** The bits of settings the orchestrator needs to reach the SLM. */
+type ChannelConfig = Pick<SynthesisSettings, "baseUrl" | "apiKey" | "model">;
 
 /**
  * THE ORCHESTRATOR — Step 2.
@@ -12,12 +15,12 @@ import { QWEN_SYSTEM_PROMPT } from "./systemPrompt";
  */
 export async function generateVectorOfBecoming(
   userInput: string,
-  settings: Pick<KairosSettings, "apiBaseUrl" | "apiKey" | "model">
+  settings: ChannelConfig
 ): Promise<SynthesisResult> {
   const theme = detectTheme(userInput);
   const intensity = measureIntensity(userInput);
 
-  if (settings.apiBaseUrl.trim() && settings.apiKey.trim()) {
+  if (settings.baseUrl.trim() && settings.apiKey.trim()) {
     try {
       const vector = await callQwen(userInput, settings);
       return { vector, theme, intensity, source: "qwen" };
@@ -33,9 +36,9 @@ export async function generateVectorOfBecoming(
 /** OpenAI-compatible chat completion against a configurable base URL. */
 async function callQwen(
   userInput: string,
-  settings: Pick<KairosSettings, "apiBaseUrl" | "apiKey" | "model">
+  settings: ChannelConfig
 ): Promise<string> {
-  const base = settings.apiBaseUrl.trim().replace(/\/+$/, "");
+  const base = settings.baseUrl.trim().replace(/\/+$/, "");
   const res = await fetch(`${base}/chat/completions`, {
     method: "POST",
     headers: {

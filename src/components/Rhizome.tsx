@@ -58,31 +58,31 @@ export function Rhizome() {
   }, [entries]);
 
   const stats: { n: string | number; label: string }[] = [
-    { n: facedCount, label: "ruptures faced" },
-    { n: fledCount, label: "ruptures fled" },
-    { n: entries.length, label: "vectors grafted" },
+    { n: facedCount, label: "faced" },
+    { n: fledCount, label: "dodged" },
+    { n: entries.length, label: "vectors" },
     {
       n: dominant ? THEME_META[dominant].term : "—",
-      label: "dominant territory",
+      label: "dominant theme",
     },
   ];
 
   return (
-    <section id="rhizome" className="border-t border-seam">
-      <div className="mx-auto max-w-7xl px-5 py-24 sm:px-8 sm:py-32">
+    <section id="history" className="border-t border-seam">
+      <div className="mx-auto max-w-6xl px-5 py-20 sm:px-8 sm:py-28">
         <div ref={ref} className={`reveal ${inView ? "is-in" : ""}`}>
           <div className="flex flex-col justify-between gap-8 lg:flex-row lg:items-end">
             <div>
-              <p className="kicker text-sage">02 — Das Rhizom</p>
+              <p className="kicker text-sage">history</p>
               <h2 className="font-display mt-5 text-[clamp(2rem,4.6vw,3.6rem)] italic leading-[1.05] text-bone">
-                Your becomings,
+                What you answered,
                 <br />
-                mapped sideways.
+                drawn sideways.
               </h2>
             </div>
             <p className="max-w-sm font-mono text-[0.68rem] leading-relaxed tracking-[0.1em] text-ash">
-              AN APPEND-ONLY LOG OF AFFECT → VECTOR GRAFTS. NO ROOT, NO LADDER, NO PROGRESS
-              NARRATIVE — ONLY ENTRIES AND EXITS. THIS MAP IS THE PATRON ARTIFACT.
+              EVERY ANSWER BECOMES A NODE ON ITS THEME; THE LINE JOINS THEM IN ORDER. NOTHING IS
+              EDITED. EVERYTHING ACCUMULATES.
             </p>
           </div>
 
@@ -107,13 +107,13 @@ export function Rhizome() {
           <div className="mt-16 flex flex-col items-center border border-dashed border-seam px-6 py-20 text-center">
             <GlyphSprout className="h-8 w-8 text-smoke" />
             <p className="font-display mt-6 max-w-md text-2xl italic leading-snug text-ash">
-              No growths yet. The rhizome waits for its first severance.
+              Nothing here yet. Answer your first interruption and it plants a node.
             </p>
             <a
               href="#clearing"
               className="mt-8 border border-seam px-5 py-3 font-mono text-[0.64rem] uppercase tracking-[0.24em] text-ash transition-colors duration-300 hover:border-sage hover:text-sage"
             >
-              Return to the clearing
+              Back to the clearing
             </a>
           </div>
         ) : (
@@ -223,7 +223,7 @@ export function Rhizome() {
                 className="anim-rise-in mt-10 grid gap-8 border border-seam bg-pit/70 p-7 sm:p-9 lg:grid-cols-2"
               >
                 <div>
-                  <p className="kicker text-[0.6rem] text-smoke">raw affect · {formatClockTime(selected.ts)}</p>
+                  <p className="kicker text-[0.6rem] text-smoke">you said · {formatClockTime(selected.ts)}</p>
                   <p className="font-display mt-4 text-2xl italic leading-snug text-bone">
                     “{selected.input}”
                   </p>
@@ -234,13 +234,13 @@ export function Rhizome() {
                   </p>
                   <p className="mt-4 leading-relaxed text-ash">{selected.vector}</p>
                   <p className="mt-4 font-mono text-[0.58rem] tracking-[0.16em] text-smoke">
-                    SOURCE: {selected.source === "qwen" ? "QWEN2.5-7B-INSTRUCT" : "LOCAL DOCTRINE ENGINE"}
+                    SOURCE: {selected.source === "qwen" ? "QWEN2.5-7B-INSTRUCT" : "KAIROS ENGINE"}
                   </p>
                 </div>
               </div>
             ) : (
               <p className="mt-8 font-mono text-[0.64rem] tracking-[0.16em] text-smoke">
-                SELECT A NODE OR A ROW TO READ THE GRAFT.
+                TAP A NODE OR A ROW TO READ IT.
               </p>
             )}
 

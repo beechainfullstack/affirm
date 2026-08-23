@@ -70,7 +70,7 @@ export function RuptureOverlay() {
         <div className="mb-8 flex items-center justify-between gap-4">
           <span className="kicker flex items-center gap-3 text-ember">
             <span className="anim-pulse-dot inline-block h-1.5 w-1.5 rounded-full bg-ember" />
-            Ein Bruch — Interrupt Nº {facedCount + fledCount + 1}
+            Interruption {String(facedCount + fledCount + 1).padStart(2, "0")}
           </span>
           <GlyphRupture className="h-5 w-5 text-ember" />
         </div>
@@ -80,7 +80,7 @@ export function RuptureOverlay() {
             <p className="font-display text-2xl italic leading-snug text-ash sm:text-3xl">
               {epitaph}
             </p>
-            <p className="kicker mt-6 text-smoke">the rupture withdraws. it reschedules.</p>
+            <p className="kicker mt-6 text-smoke">it reschedules. it always does.</p>
           </div>
         ) : (
           <>
@@ -96,7 +96,7 @@ export function RuptureOverlay() {
                 onClick={onEnter}
                 className="group border border-bone bg-bone px-6 py-3.5 text-left font-mono text-[0.7rem] uppercase tracking-[0.25em] text-void transition-colors duration-300 hover:bg-transparent hover:text-bone"
               >
-                Enter the clearing
+                Answer it
                 <span className="ml-3 inline-block transition-transform duration-300 group-hover:translate-x-1.5">
                   →
                 </span>
@@ -105,15 +105,11 @@ export function RuptureOverlay() {
                 onClick={onFlee}
                 className="border border-seam px-6 py-3.5 text-left font-mono text-[0.7rem] uppercase tracking-[0.25em] text-smoke transition-colors duration-300 hover:border-oxide hover:text-oxide"
               >
-                Flee
+                Not now
               </button>
             </div>
           </>
         )}
-
-        <p className="mt-10 border-t border-seam pt-4 font-mono text-[0.62rem] tracking-[0.18em] text-smoke">
-          deep link {notice.deepLink} → #/clearing · title: {notice.title.toLowerCase()}
-        </p>
       </div>
     </div>
   );
