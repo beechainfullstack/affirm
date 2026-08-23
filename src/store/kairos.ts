@@ -1,162 +1,148 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
-import { composeRuptureNotice, scheduleRandomRupture } from "../lib/scheduler";
-import type { KairosSettings, RhizomeEntry, RuptureNotice } from "../lib/types";
+import {
+  composeRuptureNotice,
+  dayKey,
+  DAILY_RUPTURE_COUNT,
+  scheduleDailyRuptures,
+} from "../lib/scheduler";
+import type { DaySchedule } from "../lib/scheduler";
+import type { RuptureNotice, RhizomeEntry, SynthesisSettings } from "../lib/types";
 
 /**
- * STATE ARCHITECTURE — Step 5.
+ * KAIROS STATE — persisted to localStorage (the web stand-in for
+ * expo-sqlite on device).
  *
- * On device this maps 1:1 to Zustand + expo-sqlite: `entries` is the rhizome
- * table (append-only log of affect → vector grafts), `isPremium` gates the
- * rupture budget (free: one rupture + one synthesis per day; patron: unlimited),
- * and the scheduler fields survive cold starts so a rupture never "forgets"
- * it was promised.
+ * Product rules:
+ *  - three interruptions per day, at random times inside three day windows
+ *  - free tier: three syntheses per day (one per interruption)
+ *  - patron: unlimited interruptions & syntheses
+ *  - the map is append-only; nothing is ever edited, only grown
  */
-
-interface KairosState {
-  /* monetization */
+export interface KairosState {
+  /** Append-only log of affect → vector grafts. */
+  entries: RhizomeEntry[];
   isPremium: boolean;
 
-  /* the rhizome — local, append-only, the premium visualization */
-  entries: RhizomeEntry[];
-
-  /* ledger */
+  /** Today's drawn rupture times. */
+  schedule: DaySchedule | null;
+  /** The interruption currently on screen. */
+  activeRupture: RuptureNotice | null;
+  /** Prompt carried into the clearing after a rupture is faced. */
+  currentPrompt: string | null;
+  lastRuptureAt: number | null;
   facedCount: number;
   fledCount: number;
 
-  /* scheduler */
-  lastRuptureAt: number | null;
-  nextRuptureAt: number | null;
+  /** Free-tier quota: syntheses used on `freeQuotaDate`. */
+  freeQuotaDate: string;
+  freeQuotaUsed: number;
 
-  /* free-tier synthesis quota: one per calendar day */
-  freeQuotaDate: string | null;
-
-  settings: KairosSettings;
-
-  /* ephemeral UI state */
-  activeRupture: RuptureNotice | null;
-  currentPrompt: string | null;
   accessOpen: boolean;
+  settings: SynthesisSettings;
 
-  /* actions */
+  addEntry: (e: RhizomeEntry) => void;
+  ensureSchedule: () => void;
   scheduleNext: () => void;
-  fireRupture: (notice: RuptureNotice) => void;
-  enterClearing: () => void;
+  fireRupture: (n: RuptureNotice) => void;
   dismissRupture: () => void;
+  enterClearing: () => void;
   pullCord: () => void;
-  addEntry: (entry: RhizomeEntry) => void;
+  setPremium: (v: boolean) => void;
   consumeFreeSynthesis: () => boolean;
-  togglePremium: () => void;
-  updateSettings: (patch: Partial<KairosSettings>) => void;
-  setAccessOpen: (open: boolean) => void;
-  setCurrentPrompt: (prompt: string | null) => void;
-  clearRhizome: () => void;
+  setAccessOpen: (v: boolean) => void;
+  updateSettings: (p: Partial<SynthesisSettings>) => void;
+  resetAll: () => void;
 }
 
-const todayKey = () => new Date().toDateString();
+export const FREE_DAILY_SYNTHESIS = DAILY_RUPTURE_COUNT;
 
 export const useKairos = create<KairosState>()(
   persist(
     (set, get) => ({
-      isPremium: false,
       entries: [],
-      facedCount: 0,
-      fledCount: 0,
-      lastRuptureAt: null,
-      nextRuptureAt: null,
-      freeQuotaDate: null,
-      settings: {
-        apiBaseUrl: "",
-        apiKey: "",
-        model: "qwen2.5-7b-instruct",
-        compressedTime: true,
-        notifications:
-          typeof window !== "undefined" && "Notification" in window
-            ? Notification.permission
-            : "unsupported",
-      },
+      isPremium: false,
+      schedule: null,
       activeRupture: null,
       currentPrompt: null,
+      lastRuptureAt: null,
+      facedCount: 0,
+      fledCount: 0,
+      freeQuotaDate: "",
+      freeQuotaUsed: 0,
       accessOpen: false,
-
-      scheduleNext: () => {
-        const { isPremium, settings, lastRuptureAt } = get();
-        set({
-          nextRuptureAt: scheduleRandomRupture({
-            isPremium,
-            compressedTime: settings.compressedTime,
-            lastRuptureAt,
-          }),
-        });
+      settings: {
+        kairosTime: true, // demo default: compressed time, ruptures minutes apart
+        baseUrl: "",
+        apiKey: "",
+        model: "qwen2.5-7b-instruct",
       },
 
-      fireRupture: (notice) => {
-        set({ activeRupture: notice, lastRuptureAt: Date.now() });
-        get().scheduleNext();
+      addEntry: (e) =>
+        set((s) => ({ entries: [e, ...s.entries].slice(0, 400) })),
+
+      /** Draws today's three times if missing, stale, or (in demo time) spent. */
+      scheduleNext: () =>
+        set({ schedule: scheduleDailyRuptures(get().settings.kairosTime) }),
+
+      ensureSchedule: () => {
+        const s = get();
+        const today = dayKey(Date.now());
+        const stale = !s.schedule || s.schedule.date !== today;
+        const spent =
+          s.settings.kairosTime &&
+          !!s.schedule &&
+          s.schedule.times.every((t) => t <= Date.now());
+        if (stale || spent) s.scheduleNext();
       },
 
-      enterClearing: () => {
-        const { activeRupture } = get();
-        if (!activeRupture) return;
-        set({
-          currentPrompt: activeRupture.prompt,
-          activeRupture: null,
-          facedCount: get().facedCount + 1,
-        });
-      },
-
-      dismissRupture: () => {
-        // Idempotent: fleeing an already-withdrawn rupture counts nothing.
-        if (!get().activeRupture) return;
-        set({ activeRupture: null, fledCount: get().fledCount + 1 });
-      },
-
-      /** Voluntary rupture — always permitted. Resoluteness is not rationed. */
-      pullCord: () => {
-        const notice = composeRuptureNotice();
-        set({
-          currentPrompt: notice.prompt,
-          activeRupture: null,
+      fireRupture: (n) =>
+        set((s) => ({
+          activeRupture: n,
+          currentPrompt: n.prompt,
           lastRuptureAt: Date.now(),
-          facedCount: get().facedCount + 1,
-        });
-        get().scheduleNext();
-      },
+          facedCount: s.facedCount + 1,
+        })),
 
-      addEntry: (entry) => set({ entries: [...get().entries, entry] }),
+      dismissRupture: () =>
+        set((s) =>
+          s.activeRupture ? { activeRupture: null, fledCount: s.fledCount + 1 } : s
+        ),
 
-      /** Free tier: one synthesis per calendar day. Patron: the door is gone. */
+      enterClearing: () => set({ activeRupture: null }),
+
+      pullCord: () => get().fireRupture(composeRuptureNotice()),
+
+      setPremium: (v) => set({ isPremium: v }),
+
       consumeFreeSynthesis: () => {
-        const { isPremium, freeQuotaDate } = get();
-        if (isPremium) return true;
-        if (freeQuotaDate === todayKey()) return false;
-        set({ freeQuotaDate: todayKey() });
+        const s = get();
+        if (s.isPremium) return true;
+        const today = dayKey(Date.now());
+        if (s.freeQuotaDate !== today) {
+          set({ freeQuotaDate: today, freeQuotaUsed: 1 });
+          return true;
+        }
+        if (s.freeQuotaUsed >= FREE_DAILY_SYNTHESIS) return false;
+        set({ freeQuotaUsed: s.freeQuotaUsed + 1 });
         return true;
       },
 
-      togglePremium: () => set({ isPremium: !get().isPremium }),
+      setAccessOpen: (v) => set({ accessOpen: v }),
+      updateSettings: (p) => set((s) => ({ settings: { ...s.settings, ...p } })),
 
-      updateSettings: (patch) => set({ settings: { ...get().settings, ...patch } }),
-
-      setAccessOpen: (open) => set({ accessOpen: open }),
-
-      setCurrentPrompt: (prompt) => set({ currentPrompt: prompt }),
-
-      clearRhizome: () => set({ entries: [], facedCount: 0, fledCount: 0 }),
+      resetAll: () =>
+        set({
+          entries: [],
+          facedCount: 0,
+          fledCount: 0,
+          currentPrompt: null,
+          lastRuptureAt: null,
+          freeQuotaDate: "",
+          freeQuotaUsed: 0,
+          schedule: null,
+        }),
     }),
-    {
-      name: "kairos-rhizome-v1",
-      partialize: (s) => ({
-        isPremium: s.isPremium,
-        entries: s.entries,
-        facedCount: s.facedCount,
-        fledCount: s.fledCount,
-        lastRuptureAt: s.lastRuptureAt,
-        nextRuptureAt: s.nextRuptureAt,
-        freeQuotaDate: s.freeQuotaDate,
-        settings: s.settings,
-        currentPrompt: s.currentPrompt,
-      }),
-    }
+    { name: "kairos-v3" }
   )
 );

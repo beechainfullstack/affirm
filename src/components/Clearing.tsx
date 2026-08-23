@@ -1,31 +1,38 @@
 import { useEffect, useRef, useState } from "react";
 import { v4 as uuidv4 } from "uuid";
-import { useKairos } from "../store/kairos";
+import { useKairos, FREE_DAILY_SYNTHESIS } from "../store/kairos";
 import { generateVectorOfBecoming } from "../lib/synthesizer";
 import { THEME_META } from "../lib/prompts";
-import { formatClockTime } from "../lib/scheduler";
-import { useScramble } from "../hooks/useKairosHooks";
-import { GlyphCord, GlyphCopy, GlyphLock, GlyphVector } from "./Icons";
+import { formatDayTime } from "../lib/scheduler";
+import {
+  nextScheduledTime,
+  useNotificationPermission,
+  useNow,
+  useScramble,
+} from "../hooks/useKairosHooks";
+import { GlyphBell, GlyphCopy, GlyphCord, GlyphLock, GlyphVector } from "./Icons";
 import type { RhizomeEntry, SynthesisResult } from "../lib/types";
 
 type Phase = "idle" | "loading" | "done" | "blocked";
 
 /**
- * THE CLEARING — Step 4.
- * Stark, stripped, immersive. The rupture prompt stands alone; below it,
- * one borderless intake for raw affect, and the instrument that turns
- * affect into a vector of becoming.
+ * THE CLEARING — the whole app, essentially.
+ * Stark, stripped, immersive: the question stands alone, one borderless
+ * intake for the raw answer, one button that turns it into a vector.
  */
 export function Clearing() {
+  const now = useNow(1000);
   const currentPrompt = useKairos((s) => s.currentPrompt);
-  const lastRuptureAt = useKairos((s) => s.lastRuptureAt);
+  const schedule = useKairos((s) => s.schedule);
   const isPremium = useKairos((s) => s.isPremium);
   const freeQuotaDate = useKairos((s) => s.freeQuotaDate);
+  const freeQuotaUsed = useKairos((s) => s.freeQuotaUsed);
   const settings = useKairos((s) => s.settings);
   const consumeFreeSynthesis = useKairos((s) => s.consumeFreeSynthesis);
   const addEntry = useKairos((s) => s.addEntry);
   const pullCord = useKairos((s) => s.pullCord);
   const setAccessOpen = useKairos((s) => s.setAccessOpen);
+  const { state: notifState, request: requestNotif } = useNotificationPermission();
 
   const [input, setInput] = useState("");
   const [phase, setPhase] = useState<Phase>("idle");
@@ -35,6 +42,11 @@ export function Clearing() {
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
 
   const prompt = useScramble(currentPrompt);
+  const next = nextScheduledTime(schedule, now);
+  const today = new Date().toDateString();
+  const usedToday = freeQuotaDate === today ? freeQuotaUsed : 0;
+  const remaining = Math.max(0, FREE_DAILY_SYNTHESIS - usedToday);
+  const quotaSpent = !isPremium && remaining === 0;
 
   // When a rupture is faced, the clearing receives the writer.
   useEffect(() => {
@@ -44,8 +56,6 @@ export function Clearing() {
       return () => clearTimeout(t);
     }
   }, [currentPrompt]);
-
-  const quotaSpent = !isPremium && freeQuotaDate === new Date().toDateString();
 
   const onSynthesize = async () => {
     const text = input.trim();
@@ -94,15 +104,17 @@ export function Clearing() {
 
   const sentences = result ? result.vector.split(/(?<=[.!?])\s+/) : [];
   const meta = result ? THEME_META[result.theme] : null;
-  const thrown = new Date();
 
   return (
-    <section id="clearing" className="relative overflow-hidden">
-      {/* the breathing ring of the Lichtung */}
-      <div className="pointer-events-none absolute left-1/2 top-[38%] -z-10 -translate-x-1/2 -translate-y-1/2">
+    <section
+      id="clearing"
+      className="relative flex min-h-[calc(100dvh-57px)] items-center overflow-hidden"
+    >
+      {/* the breathing ring of the clearing */}
+      <div className="pointer-events-none absolute left-1/2 top-1/2 -z-10 -translate-x-1/2 -translate-y-1/2">
         <svg
           viewBox="0 0 600 600"
-          className="anim-breathe h-[min(88vw,760px)] w-[min(88vw,760px)] text-seam"
+          className="anim-breathe h-[min(92vw,780px)] w-[min(92vw,780px)] text-seam"
         >
           <circle cx="300" cy="300" r="288" fill="none" stroke="currentColor" strokeWidth="1" />
           <circle
@@ -117,64 +129,66 @@ export function Clearing() {
         </svg>
       </div>
 
-      <div className="mx-auto max-w-7xl px-5 pb-24 pt-16 sm:px-8 sm:pt-24">
-        <div className="grid gap-14 lg:grid-cols-12 lg:gap-10">
+      <div className="mx-auto w-full max-w-6xl px-5 py-16 sm:px-8">
+        <div className="grid items-center gap-14 lg:grid-cols-12 lg:gap-12">
           {/* ----------------------------- the prompt ---------------------------- */}
           <div className="lg:col-span-7">
-            <p className="kicker text-ember">
-              01 — Die Lichtung <span className="text-smoke">/ the clearing</span>
-            </p>
+            <p className="kicker text-ember">the clearing</p>
 
-            <div className="mt-8 min-h-[16rem]">
+            <div className="mt-7 min-h-[15rem]">
               {currentPrompt ? (
-                <>
-                  <p
-                    className="font-display text-[clamp(2.1rem,5.2vw,4.1rem)] italic leading-[1.08] text-bone"
-                    aria-live="polite"
-                  >
-                    {prompt}
-                  </p>
-                  <p className="mt-6 font-mono text-[0.68rem] tracking-[0.18em] text-smoke">
-                    THROWN INTO: {thrown.toDateString().toUpperCase()} ·{" "}
-                    {String(thrown.getHours()).padStart(2, "0")}:
-                    {String(thrown.getMinutes()).padStart(2, "0")} — THE COORDINATES WERE NOT
-                    CHOSEN
-                  </p>
-                </>
+                <p
+                  className="font-display text-[clamp(2.2rem,5.4vw,4.3rem)] italic leading-[1.08] text-bone"
+                  aria-live="polite"
+                >
+                  {prompt}
+                </p>
               ) : (
                 <>
-                  <p className="font-display text-[clamp(1.9rem,4.4vw,3.4rem)] italic leading-[1.12] text-smoke">
-                    The clearing is quiet.
+                  <p className="font-display text-[clamp(2rem,4.6vw,3.6rem)] italic leading-[1.12] text-smoke">
+                    Quiet, for now.
                   </p>
-                  <p className="mt-6 max-w-md font-mono text-[0.7rem] leading-relaxed tracking-[0.14em] text-smoke">
-                    AWAITING RUPTURE{lastRuptureAt ? ` — LAST ONE: ${formatClockTime(lastRuptureAt)}` : ""}. OR ACT IN
-                    RESOLUTENESS: PULL THE CORD YOURSELF.
+                  <p className="mt-6 font-mono text-[0.7rem] tracking-[0.14em] text-smoke">
+                    {next != null
+                      ? `NEXT INTERRUPTION AT ${formatDayTime(next)}`
+                      : settings.kairosTime
+                        ? "NEXT INTERRUPTION IMMINENT"
+                        : "THREE FOR TODAY, SPENT. MORE AT MIDNIGHT."}
                   </p>
                 </>
               )}
             </div>
 
-            <button
-              onClick={() => pullCord()}
-              className="group mt-10 flex items-center gap-4 border border-seam px-5 py-3.5 font-mono text-[0.68rem] uppercase tracking-[0.24em] text-ash transition-colors duration-300 hover:border-ember hover:text-ember"
-            >
-              <GlyphCord className="h-4 w-4 transition-transform duration-300 group-hover:translate-y-0.5" />
-              Pull the cord — voluntary rupture
-            </button>
+            <div className="mt-9 flex flex-wrap items-center gap-x-6 gap-y-4">
+              <button
+                onClick={() => pullCord()}
+                className="group flex items-center gap-3 border border-seam px-5 py-3 font-mono text-[0.66rem] uppercase tracking-[0.24em] text-ash transition-colors duration-300 hover:border-ember hover:text-ember"
+              >
+                <GlyphCord className="h-4 w-4 transition-transform duration-300 group-hover:translate-y-0.5" />
+                Interrupt me now
+              </button>
+
+              {notifState === "default" && (
+                <button
+                  onClick={() => requestNotif()}
+                  className="flex items-center gap-2 font-mono text-[0.64rem] uppercase tracking-[0.2em] text-smoke underline decoration-seam underline-offset-4 transition-colors duration-200 hover:text-bone"
+                >
+                  <GlyphBell className="h-3.5 w-3.5" />
+                  Turn on notifications
+                </button>
+              )}
+            </div>
           </div>
 
           {/* --------------------------- the instrument -------------------------- */}
           <div className="lg:col-span-5">
             <div className="border border-seam bg-pit/70 p-6 sm:p-8">
               <div className="flex items-center justify-between">
-                <label
-                  htmlFor="affect"
-                  className="kicker text-[0.62rem] text-ash"
-                >
-                  Raw affect
+                <label htmlFor="affect" className="kicker text-[0.62rem] text-ash">
+                  Say it plainly
                 </label>
                 <span className="font-mono text-[0.6rem] tracking-[0.16em] text-smoke">
-                  {input.length} CHARS · NO PERFORMANCE
+                  {input.length} CHARS
                 </span>
               </div>
 
@@ -187,11 +201,11 @@ export function Clearing() {
                   if ((e.metaKey || e.ctrlKey) && e.key === "Enter") onSynthesize();
                 }}
                 rows={4}
-                placeholder="Speak plainly. What is pressing on you in this exact moment?"
+                placeholder="What is actually pressing on you in this exact moment?"
                 className="mt-4 w-full resize-none border-b border-seam bg-transparent pb-3 text-lg leading-relaxed text-bone outline-none transition-colors duration-300 placeholder:text-smoke focus:border-bone"
               />
 
-              <div className="mt-3 flex items-center justify-between">
+              <div className="mt-3">
                 <span
                   className={`font-mono text-[0.6rem] tracking-[0.16em] ${
                     quotaSpent ? "text-oxide" : "text-smoke"
@@ -200,11 +214,8 @@ export function Clearing() {
                   {isPremium
                     ? "PATRON — UNLIMITED SYNTHESIS"
                     : quotaSpent
-                      ? "QUOTA SPENT — RESETS AT MIDNIGHT"
-                      : "1 SYNTHESIS REMAINING TODAY"}
-                </span>
-                <span className="hidden font-mono text-[0.6rem] tracking-[0.16em] text-smoke sm:inline">
-                  ⌘⏎ TO SYNTHESIZE
+                      ? "TODAY'S SYNTHESIS IS SPENT — RESETS AT MIDNIGHT"
+                      : `${remaining} OF ${FREE_DAILY_SYNTHESIS} SYNTHESIS LEFT TODAY`}
                 </span>
               </div>
 
@@ -222,7 +233,7 @@ export function Clearing() {
               {phase === "loading" && (
                 <div className="anim-rise-in mt-8 border-t border-seam pt-6">
                   <p className="font-mono text-[0.68rem] uppercase tracking-[0.22em] text-gold">
-                    Deterritorializing<span className="ellipsis-live" />
+                    Synthesizing<span className="ellipsis-live" />
                   </p>
                   <div className="mt-4 flex gap-2">
                     {[0, 1, 2, 3, 4].map((i) => (
@@ -242,17 +253,16 @@ export function Clearing() {
                     <GlyphLock className="mt-1 h-5 w-5 shrink-0 text-oxide" />
                     <div>
                       <p className="font-display text-xl italic text-bone">
-                        The door is shut until midnight.
+                        That's three for today.
                       </p>
                       <p className="mt-2 font-mono text-[0.66rem] leading-relaxed tracking-[0.1em] text-ash">
-                        FREE TIER: ONE RUPTURE, ONE SYNTHESIS, PER DAY. PATRON ACCESS REMOVES THE
-                        DOOR.
+                        RESETS AT MIDNIGHT — OR GO UNLIMITED.
                       </p>
                       <button
                         onClick={() => setAccessOpen(true)}
                         className="mt-4 border border-bone px-4 py-2 font-mono text-[0.62rem] uppercase tracking-[0.22em] text-bone transition-colors duration-300 hover:bg-bone hover:text-void"
                       >
-                        Become patron
+                        Go unlimited
                       </button>
                     </div>
                   </div>
@@ -263,13 +273,13 @@ export function Clearing() {
                 <div className="mt-8 border-t border-seam pt-6">
                   <div className="flex items-center justify-between">
                     <p className="kicker text-[0.62rem] text-ash">
-                      Vector of becoming <span className="text-smoke">/</span>{" "}
+                      your vector <span className="text-smoke">/</span>{" "}
                       <span style={{ color: meta.color }}>{meta.term}</span>
                     </p>
                     <span
                       className="inline-block h-2.5 w-2.5"
                       style={{ background: meta.color }}
-                      title={`${meta.term} — ${meta.label}`}
+                      title={meta.label}
                     />
                   </div>
 
@@ -289,7 +299,7 @@ export function Clearing() {
                     <span className="font-mono text-[0.58rem] tracking-[0.16em] text-smoke">
                       {result.source === "qwen"
                         ? settings.model.toUpperCase()
-                        : "LOCAL DOCTRINE ENGINE"}
+                        : "KAIROS ENGINE"}
                     </span>
                     <span className="flex items-center gap-1" title={`intensity ${result.intensity}/5`}>
                       {[1, 2, 3, 4, 5].map((i) => (
@@ -300,7 +310,7 @@ export function Clearing() {
                       ))}
                     </span>
                     <span className="font-mono text-[0.58rem] tracking-[0.16em] text-sage">
-                      GRAFTED ONTO THE RHIZOME
+                      SAVED TO HISTORY
                     </span>
                     <div className="ml-auto flex items-center gap-2">
                       <button
@@ -318,18 +328,13 @@ export function Clearing() {
                         }}
                         className="border border-seam px-3 py-1.5 font-mono text-[0.58rem] uppercase tracking-[0.18em] text-ash transition-colors duration-200 hover:border-ember hover:text-ember"
                       >
-                        next rupture
+                        another
                       </button>
                     </div>
                   </div>
                 </div>
               )}
             </div>
-
-            <p className="mt-5 px-1 font-mono text-[0.62rem] leading-relaxed tracking-[0.12em] text-smoke">
-              KAIROS DOES NOT AFFIRM THE EGO. IT SYNTHESIZES THE AFFECT INTO A DIRECTION —
-              DIAGNOSIS, REFRAIME, DIRECTIVE. NOTHING TO FEEL GOOD ABOUT. EVERYTHING TO BECOME.
-            </p>
           </div>
         </div>
       </div>

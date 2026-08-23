@@ -42,6 +42,15 @@ export interface RuptureNotice {
 }
 
 /** Result of the orchestration layer. */
+export interface SynthesisSettings {
+  /** Demo mode: ruptures arrive minutes apart instead of hours apart. */
+  kairosTime: boolean;
+  /** OpenAI-compatible endpoint, e.g. https://api.groq.com/openai/v1 */
+  baseUrl: string;
+  apiKey: string;
+  model: string;
+}
+
 export interface SynthesisResult {
   vector: string;
   theme: AffectTheme;
@@ -49,12 +58,4 @@ export interface SynthesisResult {
   source: "qwen" | "local";
 }
 
-/** User-configurable channel to the SLM (OpenAI-compatible). */
-export interface KairosSettings {
-  apiBaseUrl: string;
-  apiKey: string;
-  model: string;
-  /** Demo compression: ruptures every 2–5 min instead of 4–8 h. */
-  compressedTime: boolean;
-  notifications: NotificationPermission | "unsupported";
-}
+

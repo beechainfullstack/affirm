@@ -1,8 +1,8 @@
 import type { AffectTheme } from "./types";
 
 /**
- * RUPTURE PROMPTS — the Heideggerian interrogations fired at random intervals.
- * None of these may be answerable with "I'm fine."
+ * RUPTURE PROMPTS — the questions fired at random, three times a day.
+ * None of them may be answerable with "I'm fine."
  */
 export const RUPTURE_PROMPTS: string[] = [
   "Who is speaking through you right now?",
@@ -23,42 +23,43 @@ export const RUPTURE_PROMPTS: string[] = [
   "What are you pretending not to know?",
 ];
 
+/** Notification titles. Plain, dry, unscheduled. */
 export const RUPTURE_TITLES: string[] = [
-  "KAIROS — rupture",
-  "EIN BRUCH",
-  "An interruption, not an affirmation",
-  "A call from without",
-  "Sei nicht Man. Answer.",
+  "KAIROS",
+  "An interruption",
+  "A question, unscheduled",
+  "Briefly — look up",
+  "KAIROS — interrupt",
 ];
 
-/** Dry epitaphs shown when the user flees a rupture. No consolation offered. */
+/** Dry one-liners shown when the user dismisses a rupture. No consolation. */
 export const FLEE_EPIRAPHS: string[] = [
-  "das Man thanks you for your compliance.",
-  "The everyday closes over the opening. It always does — for now.",
-  "You chose the comfortable horizon. It will charge interest.",
-  "The rupture withdraws. It does not forgive; it simply reschedules.",
-  "Average resumes its shift.",
-  "Somewhere, a possibility quietly files itself away.",
+  "Fine. It will ask again.",
+  "The question keeps. It always does.",
+  "Not now, then. It reschedules.",
+  "The day closes over it. For now.",
+  "Dismissed — not forgotten.",
 ];
 
 export interface ThemeMeta {
-  /** The philosophical banner under which the affect is synthesized. */
+  /** Human-readable territory name shown across the UI. */
   term: string;
+  /** Short gloss used in tooltips / detail rows. */
   label: string;
   color: string;
-  /** Vertical lane index in the rhizome map (0 = top). */
+  /** Vertical lane index in the history map (0 = top). */
   lane: number;
 }
 
 export const THEME_META: Record<AffectTheme, ThemeMeta> = {
-  machine: { term: "Das Gestell", label: "the apparatus", color: "#7e93a8", lane: 0 },
-  flood: { term: "Angst", label: "the flood", color: "#c9a24b", lane: 1 },
-  numb: { term: "Langeweile", label: "the numb", color: "#93a094", lane: 2 },
-  deferred: { term: "Aufschub", label: "the deferred", color: "#a8b39a", lane: 3 },
-  they: { term: "Das Man", label: "the They", color: "#b98a5b", lane: 4 },
-  flight: { term: "Ligne de fuite", label: "the line of flight", color: "#8fa98b", lane: 5 },
-  debt: { term: "Die Schuld", label: "the debt", color: "#b0563b", lane: 6 },
-  unnamed: { term: "Das Unheimliche", label: "the unnamable", color: "#e7e2d6", lane: 7 },
+  machine: { term: "the machine", label: "systems you run and that run you", color: "#7e93a8", lane: 0 },
+  flood: { term: "the flood", label: "anxiety as raw, unnamed force", color: "#c9a24b", lane: 1 },
+  numb: { term: "the numb", label: "flatness, scrolling, fog", color: "#93a094", lane: 2 },
+  deferred: { term: "the waiting", label: "everything filed under later", color: "#a8b39a", lane: 3 },
+  they: { term: "the crowd", label: "living by borrowed expectation", color: "#b98a5b", lane: 4 },
+  flight: { term: "the escape", label: "urge to bolt — and where toward", color: "#8fa98b", lane: 5 },
+  debt: { term: "the debt", label: "guilt, obligation, unpaid hours", color: "#b0563b", lane: 6 },
+  unnamed: { term: "the unnamed", label: "what doesn't fit any lane yet", color: "#e7e2d6", lane: 7 },
 };
 
 export const THEME_ORDER: AffectTheme[] = [
