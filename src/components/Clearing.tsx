@@ -102,8 +102,18 @@ export function Clearing() {
     }
   };
 
+  const onShare = async () => {
+    if (!result || typeof navigator.share !== "function") return;
+    try {
+      await navigator.share({ title: "KAIROS", text: result.vector });
+    } catch {
+      /* dismissed — the vector stays where it was born */
+    }
+  };
+
   const sentences = result ? result.vector.split(/(?<=[.!?])\s+/) : [];
   const meta = result ? THEME_META[result.theme] : null;
+  const canShare = typeof navigator !== "undefined" && typeof navigator.share === "function";
 
   return (
     <section
@@ -313,6 +323,14 @@ export function Clearing() {
                       SAVED TO HISTORY
                     </span>
                     <div className="ml-auto flex items-center gap-2">
+                      {canShare && (
+                        <button
+                          onClick={onShare}
+                          className="border border-seam px-3 py-1.5 font-mono text-[0.58rem] uppercase tracking-[0.18em] text-ash transition-colors duration-200 hover:border-bone hover:text-bone"
+                        >
+                          share
+                        </button>
+                      )}
                       <button
                         onClick={onCopy}
                         className="flex items-center gap-2 border border-seam px-3 py-1.5 font-mono text-[0.58rem] uppercase tracking-[0.18em] text-ash transition-colors duration-200 hover:border-bone hover:text-bone"

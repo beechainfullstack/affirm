@@ -1,9 +1,10 @@
 {
+  "id": "kairos",
   "name": "KAIROS — an interruption, not an affirmation",
   "short_name": "KAIROS",
-  "description": "Randomized ontological ruptures. Heideggerian prompts. Deleuzian vectors of becoming.",
-  "start_url": "/",
-  "scope": "/",
+  "description": "Three unscheduled interruptions a day. Answer plainly, get a vector.",
+  "start_url": ".",
+  "scope": ".",
   "display": "standalone",
   "orientation": "portrait",
   "background_color": "#0a0d0b",
@@ -20,6 +21,22 @@
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Interrupt me",
+      "short_name": "Rupture",
+      "description": "Pull the cord and face a question now.",
+      "url": "./#/clearing",
+      "icons": [{ "src": "icon.svg", "sizes": "any", "type": "image/svg+xml" }]
+    },
+    {
+      "name": "History",
+      "short_name": "History",
+      "description": "Your vectors, mapped.",
+      "url": "./#/history",
+      "icons": [{ "src": "icon.svg", "sizes": "any", "type": "image/svg+xml" }]
     }
   ]
 }
